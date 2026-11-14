@@ -1,0 +1,194 @@
+{
+  "id": "sete-estacoes",
+  "nome": "Sete Estações",
+  "versao": 1,
+  "atributos": [
+    "FOR",
+    "DES",
+    "CON",
+    "INT",
+    "SAB",
+    "CAR"
+  ],
+  "formulas": {
+    "mod": "round(x/10)",
+    "dados": "floor(x/10)"
+  },
+  "recursos": {
+    "HP": {},
+    "Mana": {
+      "max": "INT+SAB"
+    },
+    "Stamina": {}
+  },
+  "modos": {
+    "base": {
+      "nome": "Normal"
+    },
+    "kakusei": {
+      "nome": "Kakusei"
+    }
+  },
+  "critico": {
+    "base": 20,
+    "pericias": {
+      "Espadas": 1
+    }
+  },
+  "habilidades": [
+    {
+      "nome": "Hikari Onikiri",
+      "custo": {
+        "Stamina": 3
+      },
+      "acerto": "dados(DES)#d20+Espadas+mod(DES)+bonus",
+      "bonusPadrao": 2,
+      "dano": "d10+1d6",
+      "crit": "3d10+1d6",
+      "ameaca": 2,
+      "pericia": "Espadas"
+    },
+    {
+      "nome": "Chute",
+      "acerto": "dados(DES)#d20+Corpo_a_corpo+mod(DES)+bonus",
+      "bonusPadrao": 0,
+      "dano": "d4+2",
+      "crit": "(d4+2)*2"
+    }
+  ],
+  "modelo": {
+    "modo": "base",
+    "modos": {
+      "base": {
+        "attrs": {
+          "FOR": 10,
+          "DES": 10,
+          "CON": 10,
+          "INT": 10,
+          "SAB": 10,
+          "CAR": 10
+        },
+        "max": {
+          "HP": 10,
+          "Stamina": 5
+        }
+      },
+      "kakusei": {
+        "attrs": {
+          "FOR": 10,
+          "DES": 10,
+          "CON": 10,
+          "INT": 10,
+          "SAB": 10,
+          "CAR": 10
+        },
+        "max": {
+          "HP": 10,
+          "Stamina": 5
+        }
+      }
+    },
+    "pericias": {
+      "Arremessar": 0,
+      "Bloqueio": 0,
+      "Charme": 0,
+      "Corpo-a-corpo": 0,
+      "Corrida": 0,
+      "Culinária": 0,
+      "Dança": 0,
+      "Escrita": 0,
+      "Espadas": 0,
+      "Esquiva": 0,
+      "Estudo de criaturas": 0,
+      "Facas e adagas": 0,
+      "Ferraria": 0,
+      "Fortitude": 0,
+      "Fortitude mental": 0,
+      "Furtividade": 0,
+      "História": 0,
+      "Intuição": 0,
+      "Lábia": 0,
+      "Percepção": 0,
+      "Política": 0,
+      "Primeiros socorros": 0,
+      "Procurar": 0,
+      "Rastreamento": 0,
+      "Reflexo": 0,
+      "Salto": 0
+    },
+    "cur": {},
+    "bonus": {},
+    "notas": ""
+  },
+  "exemplos": [
+    {
+      "nome": "Rakhan / Asura",
+      "data": {
+        "modo": "base",
+        "modos": {
+          "base": {
+            "attrs": {
+              "FOR": 20,
+              "DES": 20,
+              "CON": 20,
+              "INT": 15,
+              "SAB": 15,
+              "CAR": 15
+            },
+            "max": {
+              "HP": 77,
+              "Stamina": 26
+            }
+          },
+          "kakusei": {
+            "attrs": {
+              "FOR": 50,
+              "DES": 50,
+              "CON": 50,
+              "INT": 40,
+              "SAB": 40,
+              "CAR": 40
+            },
+            "max": {
+              "HP": 120,
+              "Stamina": 37
+            }
+          }
+        },
+        "pericias": {
+          "Arremessar": 2,
+          "Bloqueio": 3,
+          "Charme": 3,
+          "Corpo-a-corpo": 4,
+          "Corrida": 5,
+          "Culinária": 3,
+          "Dança": 2,
+          "Escrita": 2,
+          "Espadas": 5,
+          "Esquiva": 3,
+          "Estudo de criaturas": 2,
+          "Facas e adagas": 3,
+          "Ferraria": 2,
+          "Fortitude": 2,
+          "Fortitude mental": 4,
+          "Furtividade": 2,
+          "História": 1,
+          "Intuição": 3,
+          "Lábia": 2,
+          "Percepção": 4,
+          "Política": 1,
+          "Primeiros socorros": 3,
+          "Procurar": 2,
+          "Rastreamento": 4,
+          "Reflexo": 3,
+          "Salto": 3
+        },
+        "cur": {},
+        "bonus": {
+          "Hikari Onikiri": 2
+        },
+        "notas": ""
+      }
+    }
+  ]
+}

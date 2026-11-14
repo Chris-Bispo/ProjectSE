@@ -1,0 +1,31 @@
+{
+  "name": "se-rpg",
+  "version": "1.0.0",
+  "description": "Fichas de RPG baseadas em fórmulas, com mesas, jogadores e mestre",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test test/*.test.js",
+    "backup": "node scripts/backup.js",
+    "backup:ps": "powershell -ExecutionPolicy Bypass -File scripts/backup.ps1",
+    "db:check": "sqlite3 data/se-rpg.db \"PRAGMA integrity_check; PRAGMA foreign_key_check;\"",
+    "db:vacuum": "sqlite3 data/se-rpg.db \"VACUUM;\"",
+    "docker:build": "docker build -t se-rpg .",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "lint": "node --check server/**/*.js shared/**/*.js web/**/*.js"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "better-sqlite3": "^13.1.1",
+    "express": "^5.3.0"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  }
+}

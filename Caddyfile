@@ -1,0 +1,35 @@
+# Caddyfile for SE RPG - Automatic HTTPS
+# Usage:
+# 1. Set your domain in .env or replace 'se-rpg.example.com'
+# 2. Uncomment caddy service in docker-compose.yml
+# 3. docker compose up -d
+
+{
+    admin off
+    # email your@email.com  # Optional: for Let's Encrypt notifications
+}
+
+se-rpg.example.com {
+    reverse_proxy se-rpg:3000
+
+    # Security headers
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "geolocation=(), microphone=(), camera=()"
+    }
+
+    # Rate limiting for auth endpoints
+    @auth path /api/login /api/register /api/campaigns/join
+    rate_limit @auth {
+        zone auth_limit 10r/m
+        key {remote_host}
+    }
+}
+
+# Local development (HTTP only)
+:3000 {
+    reverse_proxy se-rpg:3000
+}

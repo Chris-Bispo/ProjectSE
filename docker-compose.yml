@@ -1,0 +1,40 @@
+services:
+  se-rpg:
+    build: .
+    container_name: se-rpg
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - NODE_ENV=production
+      - HOST=0.0.0.0
+      - PORT=3000
+      - DB_FILE=/app/data/se-rpg.db
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/api/systems"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # Optional: Reverse proxy with automatic HTTPS (Caddy)
+  # Uncomment and configure domain for production HTTPS
+  # caddy:
+  #   image: caddy:2-alpine
+  #   container_name: se-rpg-caddy
+  #   ports:
+  #     - "80:80"
+  #     - "443:443"
+  #   volumes:
+  #     - ./Caddyfile:/etc/caddy/Caddyfile
+  #     - caddy_data:/data
+  #     - caddy_config:/config
+  #   depends_on:
+  #     - se-rpg
+  #   restart: unless-stopped
+
+volumes:
+  # caddy_data:
+  # caddy_config:
