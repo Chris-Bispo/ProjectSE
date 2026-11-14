@@ -259,9 +259,3 @@ run('2#d20+mod(DES)+Espadas', { vars: { DES: 20, Espadas: 5 }, formulas: { mod: 
 ISC — Use livremente para suas mesas de RPG.
 
 ---
-
-## Créditos
-
-Desenvolvido com Claude Code (Anthropic). Sistema "Sete Estações" de Christofer.
-
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
