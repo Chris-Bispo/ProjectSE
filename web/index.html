@@ -1,15 +1,47 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-type="software" data-radius="soft" data-buttons="solid" data-motion="standard" data-ground="sky">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SE RPG</title>
+<meta name="page-type" content="software">
+<meta name="site-kind" content="gaming">
+<title>SE RPG — Fichas de RPG com Fórmulas</title>
+<meta name="description" content="Sistema de fichas de RPG para mesas online. Sete Estações embutido, rolagem de dados com fórmulas, mestres e jogadores. Gratuito e open source.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&family=Russo+One&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&family=Russo+One&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="/style.css">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
+<meta name="theme-color" content="#0A0A15">
 </head>
 <body>
-<header class="top"><a href="#/" class="brand">⚡ SE RPG</a><span id="who"></span></header>
-<main id="main"></main>
-<div id="toast" role="status"></div>
+<a href="#main" class="skip-link">Pular para o conteúdo principal</a>
+
+<header class="top" role="banner">
+  <div class="wrap">
+    <a href="#/" class="brand" aria-label="SE RPG - Início">
+      <svg class="brand-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M4 10a2 2 0 0 1 2-2h20a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10Z" stroke="currentColor" stroke-width="2"/><path d="M10 14h12M10 18h8M10 22h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <span class="brand-text">SE RPG</span>
+    </a>
+    <nav class="top-nav" aria-label="Navegação principal">
+      <div id="who" class="user-menu" role="region" aria-label="Menu do usuário"></div>
+    </nav>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="mobile-menu" aria-label="Abrir menu" hidden>
+      <span class="hamburger" aria-hidden="true"></span>
+    </button>
+  </div>
+  <nav id="mobile-menu" class="mobile-menu" role="navigation" aria-label="Menu mobile" hidden>
+    <div class="mobile-menu-inner"></div>
+  </nav>
+</header>
+
+<main id="main" role="main"></main>
+
+<div id="toast-container" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<div id="modal-root" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden></div>
+
 <script type="module" src="/app.js"></script>
 </body>
 </html>

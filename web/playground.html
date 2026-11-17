@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SE RPG — Formula Playground</title>
+<meta name="description" content="Interactive playground for the Sete Estações formula engine — test dice rolls, formulas, and see character sheet calculations live">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&family=Russo+One&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&family=Russo+One&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
+<meta name="theme-color" content="#0A0A15">
+<style>
+  .playground-grid { display: grid; grid-template-columns: 1fr; gap: var(--space-6); }
+  @media (min-width: 1024px) { .playground-grid { grid-template-columns: 1fr 1fr; } }
+  .playground-panel { min-height: 400px; }
+  .formula-history { max-height: 300px; overflow-y: auto; }
+  .history-entry { padding: var(--space-3); border-bottom: 1px solid var(--color-border-subtle); font-family: var(--font-mono); font-size: var(--text-sm); }
+  .history-entry:last-child { border-bottom: none; }
+  .history-expr { color: var(--color-primary); }
+  .history-result { color: var(--color-success); font-weight: bold; }
+  .history-rolls { color: var(--color-foreground-muted); font-size: var(--text-xs); margin-top: var(--space-1); }
+  .variable-editor { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--space-3); }
+  .variable-row { display: flex; flex-direction: column; gap: var(--space-1); }
+  .variable-row label { font-size: var(--text-xs); color: var(--color-foreground-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .variable-row input { text-align: right; }
+  .stat-preview { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); }
+  @media (max-width: 768px) { .stat-preview { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 480px) { .stat-preview { grid-template-columns: 1fr; } }
+  .stat-preview-item { padding: var(--space-3); background: var(--color-surface); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); text-align: center; }
+  .stat-preview-name { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.1em; color: var(--color-foreground-subtle); }
+  .stat-preview-value { font-family: var(--font-display); font-size: var(--text-2xl); color: var(--color-foreground); }
+  .stat-preview-mod { font-family: var(--font-mono); font-size: var(--text-lg); margin-top: var(--space-1); }
+  .stat-preview-mod.positive { color: var(--color-success); }
+  .stat-preview-mod.negative { color: var(--color-destructive); }
+  .stat-preview-mod.zero { color: var(--color-foreground-muted); }
+  .ability-demo { display: flex; flex-direction: column; gap: var(--space-4); }
+  .ability-demo-item { padding: var(--space-4); background: var(--color-surface); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); }
+  .ability-demo-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-3); }
+  .ability-demo-name { font-family: var(--font-display); font-size: var(--text-lg); color: var(--color-foreground); }
+  .ability-demo-formula { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-foreground-subtle); background: var(--color-background); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--color-border-subtle); margin-bottom: var(--space-3); overflow-x: auto; }
+  .ability-demo-result { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+  .die-result { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 var(--space-2); background: var(--color-background); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-sm); font-family: var(--font-mono); font-weight: bold; font-size: var(--text-sm); }
+  .die-result.max { background: var(--color-primary); color: var(--color-on-primary); border-color: var(--color-primary); }
+  .die-result.crit { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
+  .result-total { font-family: var(--font-display); font-size: var(--text-xl); color: var(--color-foreground); margin-left: auto; }
+  .result-crit-badge { background: var(--color-accent); color: var(--color-on-accent); padding: var(--space-1) var(--space-2); border-radius: var(--radius-full); font-size: var(--text-xs); font-weight: bold; animation: pulse-glow 1s ease-in-out infinite; }
+  @keyframes pulse-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+  .tabs { display: flex; gap: var(--space-1); background: var(--color-surface); padding: var(--space-1); border-radius: var(--radius-lg); border: 1px solid var(--color-border-subtle); margin-bottom: var(--space-6); overflow-x: auto; }
+  .tab { padding: var(--space-2) var(--space-4); font-size: var(--text-sm); font-weight: var(--font-weight-medium); color: var(--color-foreground-muted); background: none; border: none; border-radius: var(--radius-md); cursor: pointer; transition: all var(--duration-fast); white-space: nowrap; }
+  .tab:hover { color: var(--color-foreground); background: var(--color-background); }
+  .tab.active { color: var(--color-on-primary); background: var(--color-primary); box-shadow: var(--shadow-sm); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; animation: panel-enter var(--duration-normal) var(--ease-out); }
+  @keyframes panel-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .system-json { max-height: 500px; overflow: auto; font-family: var(--font-mono); font-size: var(--text-xs); background: var(--color-background); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); padding: var(--space-4); white-space: pre-wrap; word-break: break-word; }
+  .json-key { color: var(--color-primary); }
+  .json-string { color: var(--color-success); }
+  .json-number { color: var(--color-accent); }
+  .json-boolean { color: var(--color-warning); }
+  .json-null { color: var(--color-foreground-subtle); }
+</style>
+</head>
+<body>
+<a href="#main" class="skip-link">Pular para o conteúdo principal</a>
+
+<header class="top" role="banner">
+  <div class="wrap">
+    <a href="#/" class="brand" aria-label="SE RPG - Início">
+      <svg class="brand-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M4 10a2 2 0 0 1 2-2h20a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10Z" stroke="currentColor" stroke-width="2"/><path d="M10 14h12M10 18h8M10 22h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <span class="brand-text">SE RPG</span>
+    </a>
+    <nav class="top-nav" aria-label="Navegação principal">
+      <a href="/" class="btn btn-ghost btn-sm">Voltar ao App</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" role="main">
+  <div class="wrap">
+    <header style="margin-bottom: var(--space-8); padding-top: calc(var(--header-height) + var(--space-4));" data-enter>
+      <h1 style="font-size: var(--text-4xl); margin-bottom: var(--space-2);">Formula Playground</h1>
+      <p style="color: var(--color-foreground-muted); max-width: 600px;">Teste o motor de fórmulas do Sete Estações — rolagens de dados, modificadores, perícias e habilidades. Edite os atributos à esquerda e veja os cálculos atualizarem em tempo real.</p>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Painéis do playground">
+      <button class="tab active" role="tab" aria-selected="true" data-tab="roller">🎲 Roller</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="sheet">📋 Ficha Preview</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="abilities">⚔️ Habilidades</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="system">📦 Sistema JSON</button>
+    </nav>
+
+    <!-- Roller Tab -->
+    <section class="tab-panel active" role="tabpanel" id="panel-roller" data-enter>
+      <div class="playground-grid">
+        <div class="card playground-panel">
+          <div class="card-header"><h2 class="card-title">Editor de Variáveis</h2></div>
+          <div class="variable-editor" id="var-editor"></div>
+        </div>
+        <div class="card playground-panel">
+          <div class="card-header"><h2 class="card-title">Teste de Fórmula</h2></div>
+          <div class="form-group" style="margin-bottom: var(--space-4);">
+            <label class="form-label" for="formula-input">Fórmula</label>
+            <input id="formula-input" class="form-input" placeholder="ex.: 2#d20+mod(DES)+Espadas" value="2#d20+mod(DES)+Espadas" style="font-family: var(--font-mono);">
+            <div class="form-hint">Sintaxe: <code>2d20</code> soma · <code>2#d20</code> vantagem (melhor) · <code>mod(x)</code> = round(x/10) · <code>dados(x)</code> = floor(x/10) · Funções: floor, ceil, round, min, max, abs</div>
+          </div>
+          <div class="dice-roller">
+            <button class="btn btn-accent btn-lg" id="roll-btn" style="flex: 1;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 12a6 6 0 0 0-6-6 6 6 0 0 0-6 6 6 6 0 0 0 6 6 6 6 0 0 0 6-6"></path><path d="M12 6v6l4 2"></path></svg>
+              Rolar
+            </button>
+          </div>
+          <div id="roll-result" class="dice-result" style="margin-top: var(--space-4); display: none;">
+            <span class="dice-result-value" id="result-value">—</span>
+            <span id="result-crit" class="dice-result-crit" style="display: none;">⚡ CRÍTICO</span>
+          </div>
+          <div class="dice-breakdown" id="roll-breakdown" style="margin-top: var(--space-4); display: none;"></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top: var(--space-6);">
+        <div class="card-header"><h2 class="card-title">Histórico</h2></div>
+        <div class="formula-history" id="history"></div>
+      </div>
+    </section>
+
+    <!-- Sheet Preview Tab -->
+    <section class="tab-panel" role="tabpanel" id="panel-sheet" data-enter>
+      <div class="playground-grid">
+        <div class="card playground-panel">
+          <div class="card-header"><h2 class="card-title">Atributos (Modo Base)</h2></div>
+          <div class="stat-preview" id="stat-preview"></div>
+        </div>
+        <div class="card playground-panel">
+          <div class="card-header"><h2 class="card-title">Recursos</h2></div>
+          <div id="resource-preview"></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top: var(--space-6);">
+        <div class="card-header"><h2 class="card-title">Perícias</h2></div>
+        <div class="skill-grid" id="skill-preview"></div>
+      </div>
+    </section>
+
+    <!-- Abilities Tab -->
+    <section class="tab-panel" role="tabpanel" id="panel-abilities" data-enter>
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Habilidades do Sistema</h2></div>
+        <div class="ability-demo" id="ability-demo"></div>
+      </div>
+      <div class="card" style="margin-top: var(--space-6);">
+        <div class="card-header"><h2 class="card-title">Teste Livre de Habilidade</h2></div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="ability-select">Habilidade</label>
+            <select id="ability-select" class="form-select"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="bonus-input">Bônus</label>
+            <input id="bonus-input" type="number" class="form-input" value="0">
+          </div>
+        </div>
+        <button class="btn btn-accent" id="roll-ability-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 12a6 6 0 0 0-6-6 6 6 0 0 0-6 6 6 6 0 0 0 6 6 6 6 0 0 0 6-6"></path><path d="M12 6v6l4 2"></path></svg>
+          Usar Habilidade
+        </button>
+        <div id="ability-result" style="margin-top: var(--space-4); display: none;"></div>
+      </div>
+    </section>
+
+    <!-- System JSON Tab -->
+    <section class="tab-panel" role="tabpanel" id="panel-system" data-enter>
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Definição Completa do Sistema (sete-estacoes.json)</h2></div>
+        <pre class="system-json" id="system-json"></pre>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script type="module">
+import { run, norm, fmtRoll, natural } from '/shared/engine.js';
+import { scopeFor, resourceMax, clampResources, rollAbility } from '/shared/sheet.js';
+
+// Load system
+let system = null;
+async function loadSystem() {
+  const res = await fetch('/api/systems/sete-estacoes');
+  system = await res.json();
+  initUI();
+}
+
+// State
+const state = {
+  vars: {},
+  mode: 'base',
+  history: [],
+  pa: 'DES'
+};
+
+// DOM elements
+const varEditor = document.getElementById('var-editor');
+const formulaInput = document.getElementById('formula-input');
+const rollBtn = document.getElementById('roll-btn');
+const rollResult = document.getElementById('roll-result');
+const resultValue = document.getElementById('result-value');
+const resultCrit = document.getElementById('result-crit');
+const rollBreakdown = document.getElementById('roll-breakdown');
+const historyEl = document.getElementById('history');
+const statPreview = document.getElementById('stat-preview');
+const resourcePreview = document.getElementById('resource-preview');
+const skillPreview = document.getElementById('skill-preview');
+const abilityDemo = document.getElementById('ability-demo');
+const abilitySelect = document.getElementById('ability-select');
+const bonusInput = document.getElementById('bonus-input');
+const rollAbilityBtn = document.getElementById('roll-ability-btn');
+const abilityResult = document.getElementById('ability-result');
+const systemJson = document.getElementById('system-json');
+const tabs = document.querySelectorAll('.tab');
+const tabPanels = document.querySelectorAll('.tab-panel');
+
+function initUI() {
+  buildVariableEditor();
+  buildStatPreview();
+  buildResourcePreview();
+  buildSkillPreview();
+  buildAbilityDemo();
+  buildAbilitySelect();
+  renderSystemJson();
+  setupTabs();
+  setupEventListeners();
+  updateAll();
+}
+
+function buildVariableEditor() {
+  const attrs = system.atributos;
+  const skills = Object.keys(system.modelo.pericias);
+  const allVars = [...attrs, ...skills, 'bonus'];
+
+  varEditor.innerHTML = allVars.map(key => {
+    let defaultVal = 0;
+    if (attrs.includes(key)) {
+      defaultVal = system.modelo.modos.base.attrs[key] || 10;
+    } else if (skills.includes(key)) {
+      defaultVal = system.modelo.pericias[key] || 0;
+    }
+    state.vars[key] = defaultVal;
+    return `
+      <div class="variable-row">
+        <label for="var-${key}">${key}</label>
+        <input type="number" id="var-${key}" class="form-input" value="${defaultVal}" data-var="${key}" min="0" max="99">
+      </div>
+    `;
+  }).join('');
+}
+
+function buildStatPreview() {
+  const attrs = system.atributos;
+  statPreview.innerHTML = attrs.map(a => {
+    const val = system.modelo.modos.base.attrs[a] || 10;
+    const mod = run('mod(x)', { vars: { x: val }, formulas: system.formulas }).v;
+    const dados = run('dados(x)', { vars: { x: val }, formulas: system.formulas }).v;
+    const modClass = mod > 0 ? 'positive' : mod < 0 ? 'negative' : 'zero';
+    return `
+      <div class="stat-preview-item">
+        <div class="stat-preview-name">${a}</div>
+        <div class="stat-preview-value">${val}</div>
+        <div class="stat-preview-mod ${modClass}">${mod >= 0 ? '+' : ''}${mod} mod · ${dados} dados</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function buildResourcePreview() {
+  const d = {
+    modo: 'base',
+    modos: system.modelo.modos,
+    pericias: system.modelo.pericias,
+    cur: {},
+    bonus: {}
+  };
+  clampResources(system, d);
+
+  resourcePreview.innerHTML = Object.keys(system.recursos).map(k => {
+    const max = resourceMax(system, d, k);
+    const cur = d.cur[k] ?? max;
+    const pct = max > 0 ? Math.round((cur / max) * 100) : 0;
+    const low = max > 0 && cur / max <= 0.25;
+    return `
+      <div class="resource-bar resource-bar-${k.toLowerCase()} ${low ? 'resource-bar-low' : ''}">
+        <div class="resource-bar-header">
+          <span class="resource-bar-label">${k}</span>
+          <span class="resource-bar-value">${cur} / ${max}</span>
+        </div>
+        <div class="resource-bar-track" role="progressbar" aria-valuenow="${cur}" aria-valuemin="0" aria-valuemax="${max}">
+          <div class="resource-bar-fill" style="width: ${pct}%"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function buildSkillPreview() {
+  skillPreview.innerHTML = Object.keys(system.modelo.pericias).map(k => {
+    const val = system.modelo.pericias[k] || 0;
+    return `
+      <div class="skill-item">
+        <span class="skill-item-name">${k}</span>
+        <span class="skill-item-value">${val}</span>
+        <button class="skill-item-roll" data-skill="${k}" aria-label="Rolar ${k}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 12a6 6 0 0 0-6-6 6 6 0 0 0-6 6 6 6 0 0 0 6 6 6 6 0 0 0 6-6"></path><path d="M12 6v6l4 2"></path></svg></button>
+      </div>
+    `;
+  }).join('');
+}
+
+function buildAbilityDemo() {
+  abilityDemo.innerHTML = (system.habilidades || []).map((a, i) => `
+    <article class="ability-demo-item">
+      <header class="ability-demo-header">
+        <h3 class="ability-demo-name">${a.nome}</h3>
+        ${a.custo ? `<span class="text-subtle font-mono text-xs">${Object.entries(a.custo).map(([k,v]) => `${v} ${k}`).join(', ')}</span>` : ''}
+      </header>
+      <div class="ability-demo-formula">${a.acerto}</div>
+      <div class="ability-demo-result" id="ability-demo-${i}">Clique em "Usar Habilidade" no painel lateral para testar</div>
+    </article>
+  `).join('');
+}
+
+function buildAbilitySelect() {
+  abilitySelect.innerHTML = (system.habilidades || []).map((a, i) =>
+    `<option value="${i}">${a.nome}</option>`
+  ).join('');
+}
+
+function renderSystemJson() {
+  const json = JSON.stringify(system, null, 2);
+  const highlighted = json
+    .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?)/g, match => {
+      if (match.endsWith(':')) return `<span class="json-key">${match}</span>`;
+      return `<span class="json-string">${match}</span>`;
+    })
+    .replace(/(\b\d+\.?\d*\b)/g, '<span class="json-number">$1</span>')
+    .replace(/\b(true|false)\b/g, '<span class="json-boolean">$1</span>')
+    .replace(/\bnull\b/g, '<span class="json-null">null</span>');
+  systemJson.innerHTML = highlighted;
+}
+
+function setupTabs() {
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected', 'false'); });
+      tabPanels.forEach(p => p.classList.remove('active'));
+      tab.classList.add('active');
+      tab.setAttribute('aria-selected', 'true');
+      document.getElementById('panel-' + tab.dataset.tab).classList.add('active');
+    });
+  });
+}
+
+function setupEventListeners() {
+  // Variable editor inputs
+  varEditor.addEventListener('input', (e) => {
+    if (e.target.matches('input[data-var]')) {
+      const key = e.target.dataset.var;
+      state.vars[key] = Number(e.target.value) || 0;
+      updateAll();
+    }
+  });
+
+  // Formula roller
+  rollBtn.addEventListener('click', doRoll);
+  formulaInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') doRoll(); });
+
+  // Skill rolls
+  skillPreview.addEventListener('click', (e) => {
+    const btn = e.target.closest('.skill-item-roll');
+    if (btn) {
+      const skill = btn.dataset.skill;
+      const attr = state.pa;
+      const expr = `dados(${attr})#d20+mod(${attr})+${norm(skill)}`;
+      formulaInput.value = expr;
+      doRoll('Teste de ' + skill + ' (' + attr + ')');
+    }
+  });
+
+  // Ability roller
+  rollAbilityBtn.addEventListener('click', doRollAbility);
+
+  // Attribute select for skill tests
+  // (could add a selector but using DES as default)
+}
+
+function doRoll(title) {
+  const expr = formulaInput.value.trim();
+  if (!expr) return;
+
+  const sc = scopeFor(system, {
+    modo: state.mode,
+    modos: system.modelo.modos,
+    pericias: state.vars,
+    cur: {},
+    bonus: { [title?.split(' ')[2] || '']: state.vars.bonus || 0 }
+  }, { bonus: state.vars.bonus || 0 });
+
+  // Merge state.vars into scope vars
+  sc.vars = { ...sc.vars, ...state.vars };
+
+  try {
+    const result = run(expr, { ...sc, rng: Math.random });
+
+    // Show result
+    rollResult.style.display = 'flex';
+    resultValue.textContent = result.v;
+    resultCrit.style.display = 'none';
+
+    // Show breakdown
+    rollBreakdown.style.display = 'flex';
+    rollBreakdown.innerHTML = result.rolls.map(r => {
+      const isMax = r.keep ? r.v === r.s : r.r.every(x => x === r.s);
+      const dieClass = isMax ? 'max' : '';
+      return `<span class="die ${dieClass}" title="${fmtRoll(r)}">${r.keep ? '#' : ''}${r.n}d${r.s}: ${r.v}</span>`;
+    }).join(' ');
+
+    // Add to history
+    addToHistory(title || expr, result);
+
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+function doRollAbility() {
+  const idx = Number(abilitySelect.value);
+  const ab = system.habilidades[idx];
+  const bonus = Number(bonusInput.value) || 0;
+
+  // Build mock character data
+  const d = {
+    modo: state.mode,
+    modos: system.modelo.modos,
+    pericias: {},
+    cur: { HP: 999, Mana: 999, Stamina: 999 },
+    bonus: { [ab.nome]: bonus }
+  };
+  // Copy skills from state.vars
+  Object.keys(system.modelo.pericias).forEach(k => {
+    d.pericias[k] = state.vars[k] || 0;
+  });
+
+  try {
+    const result = rollAbility(system, d, ab);
+
+    if (result.error) {
+      abilityResult.style.display = 'block';
+      abilityResult.innerHTML = `<div class="toast toast-error">${result.error}</div>`;
+      return;
+    }
+
+    const isCrit = result.crit;
+    const hitTotal = result.hit.v;
+    const dmgTotal = result.dmg.v;
+
+    abilityResult.style.display = 'block';
+    abilityResult.innerHTML = `
+      <div class="ability-demo-result">
+        <div style="display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3);">
+          <span class="font-mono text-sm">Acerto: ${rollsToHtml(result.hit.rolls)}</span>
+          ${isCrit ? '<span class="result-crit-badge">⚡ CRÍTICO</span>' : ''}
+        </div>
+        <div class="result-total">Total: ${hitTotal}</div>
+        <div style="margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border-subtle);">
+          <div style="display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2);">
+            <span class="font-mono text-sm">Dano${isCrit ? ' (CRÍTICO)' : ''}: ${rollsToHtml(result.dmg.rolls)}</span>
+          </div>
+          <div class="result-total">${isCrit ? '⚡ ' : ''}Dano Total: ${dmgTotal}</div>
+          ${result.cost && Object.keys(result.cost).length ? `<div class="text-warning text-sm margin-top: var(--space-2);">Custo: ${Object.entries(result.cost).map(([k,v]) => `${v} ${k}`).join(', ')}</div>` : ''}
+        </div>
+      </div>
+    `;
+
+    // Also update the demo panel
+    const demoEl = document.getElementById(`ability-demo-${idx}`);
+    if (demoEl) {
+      demoEl.innerHTML = `
+        <div class="ability-demo-result">
+          <div style="display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2);">
+            <span class="font-mono text-sm">Acerto: ${rollsToHtml(result.hit.rolls)}</span>
+            ${isCrit ? '<span class="result-crit-badge">⚡ CRÍTICO</span>' : ''}
+          </div>
+          <div class="result-total">Acerto: ${hitTotal}</div>
+          <div style="margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--color-border-subtle);">
+            <span class="font-mono text-sm">Dano${isCrit ? ' (CRÍTICO)' : ''}: ${rollsToHtml(result.dmg.rolls)}</span>
+            <div class="result-total" style="font-size: var(--text-lg);">${isCrit ? '⚡ ' : ''}Dano: ${dmgTotal}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    addToHistory(ab.nome, { ...result.hit, v: hitTotal }, { ...result.dmg, v: dmgTotal }, isCrit);
+
+  } catch (e) {
+    abilityResult.style.display = 'block';
+    abilityResult.innerHTML = `<div class="toast toast-error">${e.message}</div>`;
+  }
+}
+
+function rollsToHtml(rolls) {
+  return rolls.map(r => {
+    const isMax = r.keep ? r.v === r.s : r.r.every(x => x === r.s);
+    const dieClass = isMax ? 'max' : '';
+    return `<span class="die-result ${dieClass}" title="${fmtRoll(r)}">${r.keep ? '#' : ''}${r.n}d${r.s}: ${r.v}</span>`;
+  }).join(' ');
+}
+
+function addToHistory(title, hit, dmg, isCrit) {
+  const entry = document.createElement('div');
+  entry.className = 'history-entry';
+  const time = new Date().toLocaleTimeString('pt-BR');
+
+  if (dmg && dmg.v !== undefined) {
+    // Ability roll with damage
+    entry.innerHTML = `
+      <div class="history-expr">${esc(title)}</div>
+      <div class="history-result">${isCrit ? '⚡ ' : ''}Acerto: ${hit.v} · Dano: ${dmg.v}</div>
+      <div class="history-rolls">Acerto: ${rolls(hit.rolls)} | Dano: ${rolls(dmg.rolls)}</div>
+      <div class="text-subtle text-xs">${time}</div>
+    `;
+  } else {
+    // Simple formula roll
+    entry.innerHTML = `
+      <div class="history-expr">${esc(title)}</div>
+      <div class="history-result">= ${hit.v}</div>
+      <div class="history-rolls">${rolls(hit.rolls)}</div>
+      <div class="text-subtle text-xs">${time}</div>
+    `;
+  }
+
+  historyEl.insertBefore(entry, historyEl.firstChild);
+  // Keep only last 20
+  while (historyEl.children.length > 20) historyEl.removeChild(historyEl.lastChild);
+}
+
+function rolls(rs) {
+  return rs.map(r => fmtRoll(r)).join(' · ');
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": ''' }[c]));
+}
+
+function updateAll() {
+  // Update stat preview with current variable values
+  const attrs = system.atributos;
+  statPreview.innerHTML = attrs.map(a => {
+    const val = state.vars[a] || 0;
+    const mod = run('mod(x)', { vars: { x: val }, formulas: system.formulas }).v;
+    const dados = run('dados(x)', { vars: { x: val }, formulas: system.formulas }).v;
+    const modClass = mod > 0 ? 'positive' : mod < 0 ? 'negative' : 'zero';
+    return `
+      <div class="stat-preview-item">
+        <div class="stat-preview-name">${a}</div>
+        <div class="stat-preview-value">${val}</div>
+        <div class="stat-preview-mod ${modClass}">${mod >= 0 ? '+' : ''}${mod} mod · ${dados} dados</div>
+      </div>
+    `;
+  }).join('');
+
+  // Update skill preview
+  skillPreview.innerHTML = Object.keys(system.modelo.pericias).map(k => {
+    const val = state.vars[k] || 0;
+    return `
+      <div class="skill-item">
+        <span class="skill-item-name">${k}</span>
+        <span class="skill-item-value">${val}</span>
+        <button class="skill-item-roll" data-skill="${k}" aria-label="Rolar ${k}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 12a6 6 0 0 0-6-6 6 6 0 0 0-6 6 6 6 0 0 0 6 6 6 6 0 0 0 6-6"></path><path d="M12 6v6l4 2"></path></svg></button>
+      </div>
+    `;
+  }).join('');
+
+  // Update resource preview
+  const d = {
+    modo: state.mode,
+    modos: system.modelo.modos,
+    pericias: state.vars,
+    cur: {},
+    bonus: {}
+  };
+  clampResources(system, d);
+
+  resourcePreview.innerHTML = Object.keys(system.recursos).map(k => {
+    const max = resourceMax(system, d, k);
+    const cur = d.cur[k] ?? max;
+    const pct = max > 0 ? Math.round((cur / max) * 100) : 0;
+    const low = max > 0 && cur / max <= 0.25;
+    return `
+      <div class="resource-bar resource-bar-${k.toLowerCase()} ${low ? 'resource-bar-low' : ''}">
+        <div class="resource-bar-header">
+          <span class="resource-bar-label">${k}</span>
+          <span class="resource-bar-value">${cur} / ${max}</span>
+        </div>
+        <div class="resource-bar-track" role="progressbar" aria-valuenow="${cur}" aria-valuemin="0" aria-valuemax="${max}">
+          <div class="resource-bar-fill" style="width: ${pct}%"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function toast(message, type = 'info') {
+  const container = document.getElementById('toast-container') || (() => {
+    const c = document.createElement('div');
+    c.id = 'toast-container';
+    c.style.cssText = 'position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);z-index:400;display:flex;flex-direction:column;gap:0.5rem;max-width:calc(100vw-2rem);pointer-events:none';
+    document.body.appendChild(c);
+    return c;
+  })();
+  const el = document.createElement('div');
+  el.className = `toast toast-${type}`;
+  el.style.cssText = 'display:flex;align-items:center;gap:0.75rem;padding:0.75rem 1.25rem;background:var(--color-card);border:1px solid var(--color-card-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-xl);pointer-events:auto;animation:toast-enter 0.25s var(--ease-out);max-width:400px';
+  el.innerHTML = `<span style="flex:1;font-size:var(--text-sm);color:var(--color-foreground)">${esc(message)}</span><button style="padding:0.25rem;color:var(--color-foreground-muted);background:none;border:none;cursor:pointer;border-radius:var(--radius-sm)" onclick="this.parentElement.remove()">×</button>`;
+  container.appendChild(el);
+  setTimeout(() => { el.style.animation = 'toast-leave 0.2s var(--ease-out) forwards'; setTimeout(() => el.remove(), 200); }, 3500);
+}
+
+// Initialize
+loadSystem();
+</script>
+</body>
+</html>
