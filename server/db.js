@@ -29,6 +29,27 @@ export function openDb(file = process.env.DB_FILE || 'data/se-rpg.db') {
       name TEXT NOT NULL, is_npc INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL,
       version INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL DEFAULT (datetime('now')));
     CREATE INDEX IF NOT EXISTS idx_char_campaign ON characters(campaign_id);
+
+    -- Novas tabelas para magias, mapas e progressão
+    CREATE TABLE IF NOT EXISTS spells (
+      id INTEGER PRIMARY KEY, campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+      name TEXT NOT NULL, data TEXT NOT NULL, created_by INTEGER NOT NULL REFERENCES users(id),
+      is_public INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')));
+    CREATE INDEX IF NOT EXISTS idx_spells_campaign ON spells(campaign_id);
+
+    CREATE TABLE IF NOT EXISTS maps (
+      id INTEGER PRIMARY KEY, campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+      name TEXT NOT NULL, data TEXT NOT NULL, grid_config TEXT NOT NULL,
+      created_by INTEGER NOT NULL REFERENCES users(id),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')));
+
+    CREATE TABLE IF NOT EXISTS character_spells (
+      character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+      spell_id INTEGER NOT NULL REFERENCES spells(id) ON DELETE CASCADE,
+      learned_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (character_id, spell_id));
   `);
   return db;
 }

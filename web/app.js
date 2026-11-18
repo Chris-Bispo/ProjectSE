@@ -428,7 +428,10 @@ function drawSheet() {
         <button class="sheet-tab" role="tab" aria-selected="false" data-panel="resources" data-enter>Recursos</button>
         <button class="sheet-tab" role="tab" aria-selected="false" data-panel="abilities" data-enter>Ações</button>
         <button class="sheet-tab" role="tab" aria-selected="false" data-panel="skills" data-enter>Perícias</button>
+        <button class="sheet-tab" role="tab" aria-selected="false" data-panel="spells" data-enter>Magias</button>
+        <button class="sheet-tab" role="tab" aria-selected="false" data-panel="story" data-enter>História</button>
         <button class="sheet-tab" role="tab" aria-selected="false" data-panel="notes" data-enter>Notas</button>
+        ${sheet.camp.role === 'gm' ? `<button class="sheet-tab" role="tab" aria-selected="false" data-panel="map" data-enter>Mapa</button>` : ''}
       </nav>
 
       <!-- Atributos -->
@@ -515,18 +518,63 @@ function drawSheet() {
 
       <!-- Perícias -->
       <section class="sheet-panel" role="tabpanel" id="panel-skills" data-enter>
-        <div class="form-group" style="margin-bottom: var(--space-4);">
-          <label class="form-label" for="pa">Teste com o atributo:</label>
-          <select id="pa" class="form-select" style="width: auto;">${sys.atributos.map(a => `<option ${a === sheet.pa ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-4);">
+          <div class="flex items-center gap-3">
+            <label class="form-label" for="pa" style="margin: 0;">Teste com o atributo:</label>
+            <select id="pa" class="form-select" style="width: auto;">${sys.atributos.map(a => `<option ${a === sheet.pa ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>
+          </div>
+          <div class="xp-display" style="display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); background: var(--color-surface); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); font-family: var(--font-mono);">
+            <span style="color: var(--color-foreground-muted);">XP Disponível:</span>
+            <span id="xp-value" style="font-size: var(--text-lg); font-weight: bold; color: var(--color-primary);">${d.xp || 0}</span>
+            <span style="color: var(--color-foreground-subtle); font-size: var(--text-xs);">(gasto ao upar perícias)</span>
+          </div>
         </div>
+
+        ${sys.periciaCustos ? `
+        <div class="skill-upgrade-info" style="margin-bottom: var(--space-4); padding: var(--space-3); background: var(--color-background); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); font-size: var(--text-sm);">
+          <strong>Sistema de Progressão:</strong>
+          Custo = <code>${esc(sys.periciaCustos.formula)}</code>
+          (nível = próximo nível) |
+          Nível máximo: ${sys.periciaCustos.maxNivel} |
+          ${Object.keys(sys.periciaCustos.preRequisitos || {}).length ? 'Pré-requisitos ativos' : 'Sem pré-requisitos'}
+        </div>
+        ` : ''}
+
         <div class="skill-grid" data-enter>
-          ${Object.keys(d.pericias).map(k => `
-            <div class="skill-item">
-              <span class="skill-item-name">${esc(k)}</span>
-              <span class="skill-item-value">${inp(['pericias', k], d.pericias[k], 'number', 'style="width: 56px; text-align: right;"')}</span>
-              <button class="skill-item-roll" data-act="pe" data-v="${esc(k)}" ${ro ? 'disabled' : ''} aria-label="Rolar ${esc(k)}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 12a6 6 0 0 0-6-6 6 6 0 0 0-6 6 6 6 0 0 0 6 6 6 6 0 0 0 6-6"></path><path d="M12 6v6l4 2"></path></svg></button>
-            </div>
-          `).join('')}
+          ${Object.keys(d.pericias).map(k => {
+            const current = d.pericias[k] || 0;
+            const costCfg = sys.periciaCustos || { formula: 'nivel * 10', maxNivel: 10, preRequisitos: {} };
+            const nextLevel = current + 1;
+            let cost = nextLevel * 10;
+            try { cost = Math.floor(new Function('nivel', `return ${costCfg.formula}`)(nextLevel)); } catch { cost = nextLevel * 10; }
+            const canAfford = (d.xp || 0) >= cost;
+            const atMax = current >= costCfg.maxNivel;
+            const preReq = costCfg.preRequisitos?.[k];
+            const preReqMet = preReq ? Object.entries(preReq).every(([s, lvl]) => (d.pericias[s] || 0) >= lvl) : true;
+            const preReqText = preReq ? Object.entries(preReq).map(([s, lvl]) => `${s} ${lvl}+`).join(', ') : '';
+            const disabled = ro || atMax || !canAfford || !preReqMet;
+
+            return `
+              <div class="skill-item skill-upgrade-item" data-skill="${esc(k)}" style="position: relative; ${atMax ? 'opacity: 0.6;' : ''}">
+                <div class="skill-main">
+                  <span class="skill-item-name">${esc(k)}${preReqText ? ` <span class="skill-prereq" title="Pré-requisito: ${preReqText}" style="font-size: var(--text-xs); color: var(--color-foreground-subtle);">⟳</span>` : ''}</span>
+                  <span class="skill-item-value" style="font-size: var(--text-xl);">${current}</span>
+                  <span class="skill-item-max" style="font-size: var(--text-xs); color: var(--color-foreground-subtle);">/${costCfg.maxNivel}</span>
+                </div>
+                <div class="skill-cost" style="display: flex; align-items: center; gap: var(--space-2); margin-left: auto; flex-wrap: wrap;">
+                  ${!atMax ? `
+                    <span class="skill-cost-text" style="font-size: var(--text-xs); color: ${canAfford && preReqMet ? 'var(--color-success)' : 'var(--color-destructive)'}; white-space: nowrap;">
+                      ${canAfford && preReqMet ? '⬆' : '⬇'} ${cost} XP
+                    </span>
+                    <button class="btn btn-accent btn-sm skill-buy-btn" data-act="skill-buy" data-v="${esc(k)}" ${disabled ? 'disabled' : ''} title="${atMax ? 'Nível máximo' : !preReqMet ? `Requer: ${preReqText}` : !canAfford ? `XP insuficiente (tem ${d.xp || 0})` : 'Comprar próximo nível'}">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"></path></svg>
+                    </button>
+                  ` : '<span class="skill-maxed" style="font-size: var(--text-xs); color: var(--color-success); font-weight: bold;">MÁX</span>'}
+                </div>
+                <button class="skill-item-roll" data-act="pe" data-v="${esc(k)}" ${ro ? 'disabled' : ''} aria-label="Rolar ${esc(k)}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 12a6 6 0 0 0-6-6 6 6 0 0 0-6 6 6 6 0 0 0 6 6 6 6 0 0 0 6-6"></path><path d="M12 6v6l4 2"></path></svg></button>
+              </div>
+            `;
+          }).join('')}
         </div>
       </section>
 
@@ -536,6 +584,39 @@ function drawSheet() {
           <label class="form-label" for="notes">Notas do Personagem</label>
           <textarea id="notes" class="form-textarea" data-p='["notas"]' ${ro ? 'disabled' : ''} rows="12" placeholder="Anotações livres...">${esc(d.notas)}</textarea>
         </div>
+      </section>
+
+      <!-- Magias -->
+      <section class="sheet-panel" role="tabpanel" id="panel-spells" data-enter>
+        <div id="spells-panel"></div>
+      </section>
+
+      <!-- História/Diário -->
+      <section class="sheet-panel" role="tabpanel" id="panel-story" data-enter>
+        <div class="form-group">
+          <label class="form-label" for="storyNotes">Diário de Aventuras <span style="font-weight: normal; color: var(--color-foreground-muted); font-size: var(--text-xs);">(Markdown suportado, use [[link]] para referências)</span></label>
+          <div class="markdown-toolbar" style="display: flex; gap: var(--space-1); margin-bottom: var(--space-2); flex-wrap: wrap;">
+            <button type="button" class="btn btn-ghost btn-sm" data-md="bold" title="Negrito"><b>B</b></button>
+            <button type="button" class="btn btn-ghost btn-sm" data-md="italic" title="Itálico"><i>I</i></button>
+            <button type="button" class="btn btn-ghost btn-sm" data-md="header" title="Título">H</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-md="list" title="Lista">•</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-md="link" title="Link wiki [[...]]">[[ ]]</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-md="hr" title="Linha horizontal">—</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-md="code" title="Código inline">&#96;</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-md="blockquote" title="Citação">❝</button>
+          </div>
+          <textarea id="storyNotes" class="form-textarea" data-p='["storyNotes"]' ${ro ? 'disabled' : ''} rows="18" placeholder="Registre sua jornada...&#10;&#10;# Sessão 1&#10;Encontramos o velho ermita na caverna...&#10;&#10;## NPCs Importantes&#10;- [[Mestre Thalos]] - Mago ancião&#10;- [[Guilda dos Ladrões]]&#10;&#10;## Missões&#10;- [ ] Encontrar a Espada da Luz&#10;- [x] Entregar a carta ao Rei">${esc(d.storyNotes || '')}</textarea>
+          <div id="storyPreview" class="markdown-preview" style="display: none; margin-top: var(--space-4); padding: var(--space-4); background: var(--color-surface); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); max-height: 400px; overflow-y: auto;"></div>
+          <div class="flex gap-2" style="margin-top: var(--space-3);">
+            <button class="btn btn-subtle btn-sm" id="toggleStoryPreview" type="button">Visualizar</button>
+            <span class="text-xs text-muted" style="align-self: center;">Dica: Use [[Nome]] para criar referências rápidas a NPCs, lugares e itens</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mapa (GM only) -->
+      <section class="sheet-panel" role="tabpanel" id="panel-map" data-enter>
+        <div id="map-panel"></div>
       </section>
 
       ${ro ? '' : `<button class="btn btn-destructive" data-act="delchar" style="margin-top: var(--space-6); width: 100%;">Excluir Ficha</button>`}
@@ -550,13 +631,23 @@ function drawSheet() {
 
 function setupSheetTabs() {
   $$('.sheet-tab').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       $$('.sheet-tab').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
       $$('.sheet-panel').forEach(p => p.classList.remove('active'));
       btn.classList.add('active');
       btn.setAttribute('aria-selected', 'true');
-      $(`#panel-${btn.dataset.panel}`).classList.add('active');
-      animateEntrance([$(`#panel-${btn.dataset.panel}`)]);
+      const panel = $(`#panel-${btn.dataset.panel}`);
+      panel.classList.add('active');
+      animateEntrance([panel]);
+
+      // Load panel-specific content
+      if (btn.dataset.panel === 'spells') {
+        await loadSpellsPanel();
+      } else if (btn.dataset.panel === 'story') {
+        setupStoryNotes();
+      } else if (btn.dataset.panel === 'map') {
+        await loadMapPanel();
+      }
     });
   });
 }
@@ -597,6 +688,9 @@ function refreshSheet() {
       const bar = document.querySelector(`.resource-bar-${k.toLowerCase()}`);
       if (bar) bar.classList.toggle('resource-bar-low', max > 0 && d.cur[k] / max <= 0.25);
     }
+    // Update XP display in skills panel
+    const xpEl = $('#xp-value');
+    if (xpEl) xpEl.textContent = d.xp || 0;
   } catch (e) { toast('Fórmula do sistema inválida: ' + e.message, 'error'); }
 }
 
@@ -721,6 +815,23 @@ document.addEventListener('click', async (e) => {
     if (a === 'delchar' && confirm('Excluir esta ficha?')) { await api('DELETE', '/characters/' + sheet.ch.id); location.hash = '#/c/' + sheet.camp.id; }
     if (a === 'enter') { location.hash = '#/c/' + v; }
     if (a === 'newchar') { showNewCharForm(); }
+
+    // Spell actions
+    if (a === 'spell-new') { openSpellModal(); }
+    if (a === 'spell-edit') { openSpellModal(Number(v)); }
+    if (a === 'spell-del' && confirm('Excluir esta magia da biblioteca?')) { await api('DELETE', `/spells/${v}`); loadSpellsPanel(); }
+    if (a === 'spell-learn') {
+      await api('POST', `/characters/${sheet.ch.id}/spells`, { spellId: Number(v) });
+      toast('Magia aprendida!', 'success');
+      loadSpellsPanel();
+    }
+    if (a === 'skill-buy') {
+      try {
+        await api('POST', `/characters/${sheet.ch.id}/skills/buy`, { skillName: v });
+        toast('Perícia melhorada!', 'success');
+        drawSheet(); // Redraw to update XP and skill levels
+      } catch (err) { toast(err.message, 'error'); }
+    }
   } catch (err) { toast(err.message, 'error'); }
 });
 
@@ -733,6 +844,747 @@ document.addEventListener('change', async (e) => {
 });
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'fx') freeRoll(e.target.value); });
+
+/* ==========================================================================
+   Spells Panel (Magias)
+   ========================================================================== */
+async function loadSpellsPanel() {
+  const el = $('#spells-panel'); if (!el) return;
+  const isGM = sheet.camp.role === 'gm';
+  const [campSpells, charSpells] = await Promise.all([
+    api('GET', `/campaigns/${sheet.camp.id}/spells`),
+    api('GET', `/characters/${sheet.ch.id}/spells`)
+  ]);
+  const learnedIds = new Set(charSpells.map(s => s.spellId));
+
+  el.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4); flex-wrap: wrap; gap: var(--space-3);">
+      <h3 class="card-title" style="margin: 0;">Biblioteca de Magias</h3>
+      ${isGM ? `<button class="btn btn-solid btn-sm" data-act="spell-new">+ Nova Magia</button>` : ''}
+    </div>
+    <div class="form-group" style="margin-bottom: var(--space-4);">
+      <input type="text" id="spell-search" class="form-input" placeholder="Buscar magias por nome, escola, círculo, tags...">
+    </div>
+    <div class="form-group" style="margin-bottom: var(--space-4);">
+      <select id="spell-filter-circle" class="form-select" style="width: auto; display: inline-block; margin-right: var(--space-3);">
+        <option value="">Todos os círculos</option>
+        ${[...new Set(campSpells.map(s => s.data.circulo).filter(Boolean)).sort((a,b)=>a-b)].map(c => `<option value="${c}">Círculo ${c}</option>`).join('')}
+      </select>
+      <select id="spell-filter-school" class="form-select" style="width: auto; display: inline-block;">
+        <option value="">Todas as escolas</option>
+        ${[...new Set(campSpells.map(s => s.data.escola).filter(Boolean)).sort()].map(e => `<option value="${esc(e)}">${esc(e)}</option>`).join('')}
+      </select>
+    </div>
+    <div id="spells-list" class="spells-list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--space-4);"></div>
+    <div id="spell-modal-root"></div>
+  `;
+
+  function renderSpellsList() {
+    const search = ($('#spell-search')?.value || '').toLowerCase();
+    const circle = $('#spell-filter-circle')?.value;
+    const school = $('#spell-filter-school')?.value;
+    const list = $('#spells-list');
+
+    const filtered = campSpells.filter(s => {
+      const d = s.data;
+      if (search && !s.name.toLowerCase().includes(search) && !(d.descricao || '').toLowerCase().includes(search) && !(d.tags || []).some(t => t.toLowerCase().includes(search))) return false;
+      if (circle && d.circulo != circle) return false;
+      if (school && d.escola !== school) return false;
+      return true;
+    });
+
+    list.innerHTML = filtered.map(s => {
+      const d = s.data;
+      const learned = learnedIds.has(s.id);
+      return `
+        <article class="card spell-card ${learned ? 'learned' : ''}" data-spell-id="${s.id}" style="position: relative;">
+          ${learned ? '<span class="spell-learned-badge" style="position: absolute; top: var(--space-2); right: var(--space-2); background: var(--color-success); color: var(--color-on-success); padding: 2px 8px; border-radius: var(--radius-full); font-size: var(--text-xs); font-weight: bold;">Aprendida</span>' : ''}
+          <div class="spell-card-header">
+            <h4 class="spell-card-name">${esc(s.name)}</h4>
+            <span class="spell-card-circle ${d.ritual ? 'ritual' : ''}">Círculo ${d.circulo || '?'}</span>
+          </div>
+          <div class="spell-card-meta">
+            <span class="spell-school">${esc(d.escola || '—')}</span>
+            ${d.ritual ? '<span class="pill" style="background: rgba(124,58,237,0.2); color: var(--color-primary); font-size: var(--text-xs);">Ritual</span>' : ''}
+            ${d.concentracao ? '<span class="pill" style="background: rgba(245,158,11,0.2); color: var(--color-warning); font-size: var(--text-xs);">Concentração</span>' : ''}
+          </div>
+          <div class="spell-card-details">
+            <div><strong>Tempo:</strong> ${esc(d.tempo || '—')}</div>
+            <div><strong>Alcance:</strong> ${esc(d.alcance || '—')}</div>
+            <div><strong>Duração:</strong> ${esc(d.duracao || '—')}</div>
+            <div><strong>Componentes:</strong> ${esc(d.componentes || '—')}</div>
+          </div>
+          <div class="spell-card-desc" style="margin-top: var(--space-3); font-size: var(--text-sm); color: var(--color-foreground-muted); line-height: 1.5;">${esc(d.descricao || '')}</div>
+          ${d.upcast ? `<div class="spell-card-upcast" style="margin-top: var(--space-2); padding: var(--space-2); background: var(--color-background); border-radius: var(--radius-md); font-size: var(--text-xs); color: var(--color-primary);"><strong>Em Círculos Superiores:</strong> ${esc(d.upcast)}</div>` : ''}
+          <div class="spell-card-actions" style="display: flex; gap: var(--space-2); margin-top: var(--space-3);">
+            ${!learned && sheet.canEdit ? `<button class="btn btn-accent btn-sm flex-1" data-act="spell-learn" data-v="${s.id}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg> Aprender</button>` : ''}
+            ${isGM ? `
+              <button class="btn btn-ghost btn-sm" data-act="spell-edit" data-v="${s.id}" title="Editar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>
+              <button class="btn btn-ghost btn-sm btn-destructive" data-act="spell-del" data-v="${s.id}" title="Excluir"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
+            ` : ''}
+          </div>
+        </article>
+      `;
+    }).join('') || '<div class="empty-state" style="grid-column: 1/-1; padding: var(--space-8);"><svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg><h3 class="empty-state-title">Nenhuma magia</h3><p class="empty-state-description">' + (isGM ? 'Crie a primeira magia para a biblioteca.' : 'Peça ao Mestre para adicionar magias.') + '</p>' + (isGM ? '<button class="btn btn-solid" data-act="spell-new">Criar Magia</button>' : '') + '</div>';
+  }
+
+  $('#spell-search')?.addEventListener('input', renderSpellsList);
+  $('#spell-filter-circle')?.addEventListener('change', renderSpellsList);
+  $('#spell-filter-school')?.addEventListener('change', renderSpellsList);
+  renderSpellsList();
+}
+
+/* ==========================================================================
+   Story Notes Markdown Preview
+   ========================================================================== */
+function setupStoryNotes() {
+  const textarea = $('#storyNotes');
+  const preview = $('#storyPreview');
+  const toggleBtn = $('#toggleStoryPreview');
+  if (!textarea || !preview || !toggleBtn) return;
+
+  let showingPreview = false;
+
+  function simpleMarkdown(text) {
+    return text
+      .replace(/^### (.*$)/gim, '<h3>$1</h3>')
+      .replace(/^## (.*$)/gim, '<h2>$1</h2>')
+      .replace(/^# (.*$)/gim, '<h1>$1</h1>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      .replace(/`(.+?)`/g, '<code>$1</code>')
+      .replace(/\[\[(.+?)\]\]/g, '<a href="#" class="wiki-link" data-link="$1">[[$1]]</a>')
+      .replace(/^\- \[ \] (.+)$/gim, '<label class="task-item"><input type="checkbox" disabled> $1</label>')
+      .replace(/^\- \[x\] (.+)$/gim, '<label class="task-item"><input type="checkbox" checked disabled> $1</label>')
+      .replace(/^\- (.+)$/gim, '<li>$1</li>')
+      .replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>')
+      .replace(/^> (.+)$/gim, '<blockquote>$1</blockquote>')
+      .replace(/^\-\-\-$/gim, '<hr>')
+      .replace(/\n\n/g, '</p><p>')
+      .replace(/\n/g, '<br>');
+  }
+
+  function updatePreview() {
+    preview.innerHTML = '<div style="font-family: var(--font-ui); line-height: 1.7;">' + simpleMarkdown(textarea.value) + '</div>';
+    // Add click handlers for wiki links
+    $$('.wiki-link', preview).forEach(a => {
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        const link = a.dataset.link;
+        // Could open a modal or navigate to a reference
+        toast(`Referência: ${link} — funcionalidade de link interno em breve`, 'info');
+      });
+    });
+  }
+
+  toggleBtn.addEventListener('click', () => {
+    showingPreview = !showingPreview;
+    preview.style.display = showingPreview ? 'block' : 'none';
+    textarea.style.display = showingPreview ? 'none' : 'block';
+    toggleBtn.textContent = showingPreview ? 'Editar' : 'Visualizar';
+    if (showingPreview) updatePreview();
+  });
+
+  // Markdown toolbar buttons
+  $$('.markdown-toolbar button[data-md]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const action = btn.dataset.md;
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const selected = textarea.value.substring(start, end);
+      let before = '', after = '';
+
+      switch (action) {
+        case 'bold': before = '**'; after = '**'; break;
+        case 'italic': before = '*'; after = '*'; break;
+        case 'header': before = '# '; after = ''; break;
+        case 'list': before = '- '; after = ''; break;
+        case 'link': before = '[['; after = ']]'; break;
+        case 'hr': before = '\n---\n'; after = ''; break;
+        case 'code': before = '`'; after = '`'; break;
+        case 'blockquote': before = '> '; after = ''; break;
+      }
+
+      const newText = textarea.value.substring(0, start) + before + selected + after + textarea.value.substring(end);
+      textarea.value = newText;
+      textarea.focus();
+      textarea.setSelectionRange(start + before.length, start + before.length + selected.length);
+
+      // Trigger input event for auto-save
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  });
+
+  // Live preview update while typing (debounced)
+  let previewTimer;
+  textarea.addEventListener('input', () => {
+    if (showingPreview) {
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(updatePreview, 300);
+    }
+  });
+}
+
+/* ==========================================================================
+   Map Panel (GM Only)
+   ========================================================================== */
+async function loadMapPanel() {
+  const el = $('#map-panel'); if (!el) return;
+  const isGM = sheet.camp.role === 'gm';
+  if (!isGM) {
+    el.innerHTML = '<p class="text-center text-muted" style="padding: var(--space-8);">Apenas o Mestre pode acessar o mapa.</p>';
+    return;
+  }
+
+  const maps = await api('GET', `/campaigns/${sheet.camp.id}/maps`);
+  const activeMapId = sheet.data.activeMapId || (maps[0]?.id || null);
+
+  el.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4); flex-wrap: wrap; gap: var(--space-3);">
+      <h3 class="card-title" style="margin: 0;">Mapa da Campanha</h3>
+      <div class="flex gap-2">
+        <button class="btn btn-solid btn-sm" data-act="map-new">+ Novo Mapa</button>
+      </div>
+    </div>
+    ${maps.length > 1 ? `
+      <div class="form-group" style="margin-bottom: var(--space-4);">
+        <label class="form-label" style="margin-bottom: var(--space-2); display: block;">Mapa Ativo</label>
+        <select id="map-selector" class="form-select" style="width: auto;">
+          ${maps.map(m => `<option value="${m.id}" ${m.id === activeMapId ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}
+        </select>
+      </div>
+    ` : ''}
+    <div id="map-canvas-container" style="position: relative; background: var(--color-surface); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); overflow: hidden; min-height: 500px;">
+      <canvas id="map-canvas" style="display: block;"></canvas>
+      <div id="map-toolbar" style="position: absolute; top: var(--space-3); left: var(--space-3); display: flex; gap: var(--space-1); background: rgba(10,10,21,0.9); backdrop-filter: blur(10px); padding: var(--space-2); border-radius: var(--radius-md); border: 1px solid var(--color-border-subtle); z-index: 10;">
+        <button class="btn btn-ghost btn-sm btn-icon map-tool active" data-tool="pan" title="Mover (Espaço + Arrastar)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"></path><path d="M14 6 8 12 14 18"></path><path d="M6 13V18a2 2 0 0 0 2 2v0a2 2 0 0 0 2-2v0"></path><path d="M10 18 16 12 10 6"></path></svg></button>
+        <button class="btn btn-ghost btn-sm btn-icon map-tool" data-tool="draw" title="Desenhar (D)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"></path><path d="M18 13l-1.5-7.5"></path><path d="M2 2l10 10"></path></svg></button>
+        <button class="btn btn-ghost btn-sm btn-icon map-tool" data-tool="erase" title="Apagar (E)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 20H7.5L16 9 5 4 9 16z"></path></svg></button>
+        <button class="btn btn-ghost btn-sm btn-icon map-tool" data-tool="token" title="Token (T)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg></button>
+        <button class="btn btn-ghost btn-sm btn-icon map-tool" data-tool="fog" title="Neblina de Guerra (F)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 18a5 5 0 0 0-10 0"></path><path d="M12 2a10 10 0 1 0 10 10"></path></svg></button>
+        <div style="width: 1px; background: var(--color-border-subtle); margin: var(--space-1) 0;"></div>
+        <input type="color" id="map-draw-color" class="map-tool-input" value="#7C3AED" title="Cor do desenho" style="width: 32px; height: 32px; border: none; border-radius: var(--radius-sm); cursor: pointer;">
+        <input type="range" id="map-draw-size" class="map-tool-input" min="1" max="50" value="5" title="Tamanho do pincel" style="width: 80px;">
+        <label style="display: flex; align-items: center; gap: var(--space-1); font-size: var(--text-xs); color: var(--color-foreground-muted);"><input type="checkbox" id="map-snap-grid" checked> Snap Grid</label>
+      </div>
+      <div id="map-grid-config" style="position: absolute; bottom: var(--space-3); right: var(--space-3); background: rgba(10,10,21,0.9); backdrop-filter: blur(10px); padding: var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--color-border-subtle); z-index: 10; display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap;">
+        <div style="display: flex; align-items: center; gap: var(--space-2);">
+          <label style="font-size: var(--text-xs); color: var(--color-foreground-muted);">Tamanho do Grid:</label>
+          <input type="number" id="grid-size" class="form-input" style="width: 70px; text-align: center;" value="50" min="10" max="200">
+          <span style="font-size: var(--text-xs); color: var(--color-foreground-subtle;">px</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: var(--space-2);">
+          <label style="font-size: var(--text-xs); color: var(--color-foreground-muted);">Opacidade:</label>
+          <input type="range" id="grid-opacity" min="0" max="100" value="30" style="width: 100px;">
+        </div>
+        <div style="display: flex; align-items: center; gap: var(--space-2);">
+          <input type="color" id="grid-color" value="#4C1D95" style="width: 32px; height: 32px; border: none; border-radius: var(--radius-sm); cursor: pointer;">
+          <label style="font-size: var(--text-xs); color: var(--color-foreground-muted);">Cor</label>
+        </div>
+        <label style="display: flex; align-items: center; gap: var(--space-1); font-size: var(--text-xs); color: var(--color-foreground-muted);"><input type="checkbox" id="grid-visible" checked> Visível</label>
+        <button class="btn btn-ghost btn-sm" id="save-map-config">Salvar Grid</button>
+      </div>
+    </div>
+    <div class="flex gap-2" style="margin-top: var(--space-4);">
+      <button class="btn btn-solid" id="save-map">Salvar Mapa</button>
+      <button class="btn btn-ghost" id="export-map">Exportar Imagem</button>
+    </div>
+  `;
+
+  // Initialize map canvas
+  const canvas = $('#map-canvas');
+  const container = $('#map-canvas-container');
+  const ctx = canvas.getContext('2d');
+  let mapData = maps.find(m => m.id === activeMapId)?.data || { layers: [], tokens: [], fog: [] };
+  let gridConfig = maps.find(m => m.id === activeMapId)?.gridConfig || { size: 50, color: '#4C1D95', opacity: 0.3, visible: true };
+  let currentTool = 'pan';
+  let isDrawing = false;
+  let lastPos = { x: 0, y: 0 };
+  let panOffset = mapData.pan || { x: 0, y: 0 };
+  let zoom = mapData.zoom || 1;
+
+  // Apply grid config to UI
+  $('#grid-size').value = gridConfig.size;
+  $('#grid-opacity').value = Math.round(gridConfig.opacity * 100);
+  $('#grid-color').value = gridConfig.color;
+  $('#grid-visible').checked = gridConfig.visible;
+
+  function resizeCanvas() {
+    const rect = container.getBoundingClientRect();
+    canvas.width = rect.width * devicePixelRatio;
+    canvas.height = rect.height * devicePixelRatio;
+    canvas.style.width = rect.width + 'px';
+    canvas.style.height = rect.height + 'px';
+    ctx.scale(devicePixelRatio, devicePixelRatio);
+    drawMap();
+  }
+
+  function drawMap() {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    // Apply pan and zoom
+    ctx.translate(panOffset.x, panOffset.y);
+    ctx.scale(zoom, zoom);
+
+    // Draw grid
+    if (gridConfig.visible) {
+      const size = gridConfig.size * zoom;
+      ctx.strokeStyle = gridConfig.color;
+      ctx.globalAlpha = gridConfig.opacity;
+      ctx.lineWidth = 1 / zoom;
+
+      const startX = Math.floor(-panOffset.x / (gridConfig.size * zoom)) * gridConfig.size * zoom;
+      const startY = Math.floor(-panOffset.y / (gridConfig.size * zoom)) * gridConfig.size * zoom;
+
+      for (let x = startX; x < w / zoom + gridConfig.size; x += gridConfig.size) {
+        ctx.beginPath();
+        ctx.moveTo(x, -panOffset.y / zoom);
+        ctx.lineTo(x, h / zoom - panOffset.y / zoom);
+        ctx.stroke();
+      }
+      for (let y = startY; y < h / zoom + gridConfig.size; y += gridConfig.size) {
+        ctx.beginPath();
+        ctx.moveTo(-panOffset.x / zoom, y);
+        ctx.lineTo(w / zoom - panOffset.x / zoom, y);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // Draw layers (terrain, drawings)
+    if (mapData.layers) {
+      mapData.layers.forEach(layer => {
+        if (!layer.visible) return;
+        ctx.strokeStyle = layer.color;
+        ctx.lineWidth = (layer.size || 5) / zoom;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        layer.strokes?.forEach(stroke => {
+          if (stroke.length < 2) return;
+          ctx.beginPath();
+          ctx.moveTo(stroke[0].x, stroke[0].y);
+          for (let i = 1; i < stroke.length; i++) {
+            ctx.lineTo(stroke[i].x, stroke[i].y);
+          }
+          ctx.stroke();
+        });
+      });
+    }
+
+    // Draw tokens
+    if (mapData.tokens) {
+      mapData.tokens.forEach(token => {
+        if (token.img) {
+          const img = new Image();
+          img.src = token.img;
+          if (img.complete) {
+            ctx.drawImage(img, token.x - token.size/2, token.y - token.size/2, token.size, token.size);
+          }
+        } else {
+          // Draw placeholder token
+          ctx.fillStyle = token.color || '#7C3AED';
+          ctx.beginPath();
+          ctx.arc(token.x, token.y, token.size/2, 0, Math.PI*2);
+          ctx.fill();
+          if (token.label) {
+            ctx.fillStyle = '#fff';
+            ctx.font = `${12/zoom}px var(--font-ui)`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(token.label, token.x, token.y);
+          }
+        }
+      });
+    }
+
+    // Draw fog of war
+    if (mapData.fog) {
+      ctx.fillStyle = 'rgba(0,0,0,0.85)';
+      ctx.fillRect(-panOffset.x/zoom, -panOffset.y/zoom, w/zoom, h/zoom);
+      ctx.globalCompositeOperation = 'destination-out';
+      mapData.fog.forEach(reveal => {
+        ctx.beginPath();
+        if (reveal.type === 'circle') {
+          ctx.arc(reveal.x, reveal.y, reveal.radius, 0, Math.PI*2);
+        } else if (reveal.type === 'rect') {
+          ctx.rect(reveal.x, reveal.y, reveal.w, reveal.h);
+        }
+        ctx.fill();
+      });
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  // Canvas event handlers
+  function getCanvasPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left - panOffset.x) / zoom,
+      y: (clientY - rect.top - panOffset.y) / zoom
+    };
+  }
+
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    const pos = getCanvasPos(e);
+    lastPos = pos;
+
+    if (currentTool === 'pan' || (e.shiftKey || e.altKey || e.metaKey)) {
+      isDrawing = true;
+      canvas.style.cursor = 'grabbing';
+    } else if (currentTool === 'draw') {
+      isDrawing = true;
+      const stroke = [{ x: pos.x, y: pos.y }];
+      if (!mapData.layers) mapData.layers = [];
+      let activeLayer = mapData.layers.find(l => l.active);
+      if (!activeLayer) {
+        activeLayer = { id: Date.now(), name: 'Camada ' + (mapData.layers.length + 1), color: $('#map-draw-color').value, size: Number($('#map-draw-size').value), strokes: [], visible: true, active: true };
+        mapData.layers.push(activeLayer);
+      } else {
+        activeLayer.color = $('#map-draw-color').value;
+        activeLayer.size = Number($('#map-draw-size').value);
+      }
+      activeLayer.strokes.push(stroke);
+    } else if (currentTool === 'erase') {
+      // Erase nearby strokes
+      const eraseRadius = Number($('#map-draw-size').value) * 2;
+      if (mapData.layers) {
+        mapData.layers.forEach(layer => {
+          layer.strokes = layer.strokes.filter(stroke =>
+            !stroke.some(pt => Math.hypot(pt.x - pos.x, pt.y - pos.y) < eraseRadius)
+          );
+        });
+      }
+      drawMap();
+    } else if (currentTool === 'token') {
+      // Add token
+      const token = {
+        id: Date.now(),
+        x: pos.x, y: pos.y,
+        size: 40,
+        color: $('#map-draw-color').value,
+        label: 'Token'
+      };
+      if (!mapData.tokens) mapData.tokens = [];
+      mapData.tokens.push(token);
+      drawMap();
+    } else if (currentTool === 'fog') {
+      // Reveal fog
+      if (!mapData.fog) mapData.fog = [];
+      mapData.fog.push({ type: 'circle', x: pos.x, y: pos.y, radius: Number($('#map-draw-size').value) * 5 });
+      drawMap();
+    }
+  });
+
+  canvas.addEventListener('mousemove', (e) => {
+    if (!isDrawing) return;
+    const pos = getCanvasPos(e);
+
+    if (currentTool === 'pan' || (e.shiftKey || e.altKey || e.metaKey)) {
+      panOffset.x += (pos.x - lastPos.x) * zoom;
+      panOffset.y += (pos.y - lastPos.y) * zoom;
+      lastPos = pos;
+    } else if (currentTool === 'draw') {
+      const activeLayer = mapData.layers?.find(l => l.active);
+      if (activeLayer && activeLayer.strokes.length) {
+        const stroke = activeLayer.strokes[activeLayer.strokes.length - 1];
+        let snapX = pos.x, snapY = pos.y;
+        if ($('#map-snap-grid').checked) {
+          snapX = Math.round(pos.x / gridConfig.size) * gridConfig.size;
+          snapY = Math.round(pos.y / gridConfig.size) * gridConfig.size;
+        }
+        stroke.push({ x: snapX, y: snapY });
+      }
+    } else if (currentTool === 'erase') {
+      const eraseRadius = Number($('#map-draw-size').value) * 2;
+      if (mapData.layers) {
+        mapData.layers.forEach(layer => {
+          layer.strokes = layer.strokes.filter(stroke =>
+            !stroke.some(pt => Math.hypot(pt.x - pos.x, pt.y - pos.y) < eraseRadius)
+          );
+        });
+      }
+    } else if (currentTool === 'fog') {
+      if (mapData.fog && mapData.fog.length) {
+        const last = mapData.fog[mapData.fog.length - 1];
+        last.x = pos.x;
+        last.y = pos.y;
+      }
+    }
+    drawMap();
+  });
+
+  canvas.addEventListener('mouseup', () => {
+    isDrawing = false;
+    canvas.style.cursor = '';
+  });
+  canvas.addEventListener('mouseleave', () => {
+    isDrawing = false;
+    canvas.style.cursor = '';
+  });
+
+  // Wheel zoom
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY > 0 ? 0.9 : 1.1;
+    const newZoom = Math.min(Math.max(zoom * factor, 0.1), 5);
+    const rect = canvas.getBoundingClientRect();
+    const mouseX = (e.clientX - rect.left - panOffset.x) / zoom;
+    const mouseY = (e.clientY - rect.top - panOffset.y) / zoom;
+    panOffset.x = e.clientX - rect.left - mouseX * newZoom;
+    panOffset.y = e.clientY - rect.top - mouseY * newZoom;
+    zoom = newZoom;
+    drawMap();
+  }, { passive: false });
+
+  // Toolbar
+  $$('.map-tool[data-tool]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      $$('.map-tool[data-tool]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentTool = btn.dataset.tool;
+      canvas.style.cursor = currentTool === 'pan' ? 'grab' : 'crosshair';
+    });
+  });
+
+  // Grid config
+  ['grid-size', 'grid-opacity', 'grid-color', 'grid-visible'].forEach(id => {
+    $(`#${id}`).addEventListener('input', () => {
+      gridConfig.size = Number($('#grid-size').value);
+      gridConfig.opacity = Number($('#grid-opacity').value) / 100;
+      gridConfig.color = $('#grid-color').value;
+      gridConfig.visible = $('#grid-visible').checked;
+      drawMap();
+    });
+  });
+
+  $('#save-map-config').addEventListener('click', async () => {
+    try {
+      await api('PATCH', `/maps/${activeMapId}`, { gridConfig });
+      toast('Configuração do grid salva', 'success');
+    } catch (e) { toast(e.message, 'error'); }
+  });
+
+  // Map selector
+  $('#map-selector')?.addEventListener('change', async (e) => {
+    activeMapId = Number(e.target.value);
+    const map = maps.find(m => m.id === activeMapId);
+    mapData = map.data || { layers: [], tokens: [], fog: [] };
+    gridConfig = map.gridConfig || { size: 50, color: '#4C1D95', opacity: 0.3, visible: true };
+    panOffset = mapData.pan || { x: 0, y: 0 };
+    zoom = mapData.zoom || 1;
+    sheet.data.activeMapId = activeMapId;
+    queueSave();
+    $('#grid-size').value = gridConfig.size;
+    $('#grid-opacity').value = Math.round(gridConfig.opacity * 100);
+    $('#grid-color').value = gridConfig.color;
+    $('#grid-visible').checked = gridConfig.visible;
+    resizeCanvas();
+  });
+
+  // Save map
+  $('#save-map').addEventListener('click', async () => {
+    mapData.pan = panOffset;
+    mapData.zoom = zoom;
+    try {
+      await api('PATCH', `/maps/${activeMapId}`, { data: mapData, gridConfig });
+      toast('Mapa salvo', 'success');
+    } catch (e) { toast(e.message, 'error'); }
+  });
+
+  // Export map
+  $('#export-map').addEventListener('click', () => {
+    const exportCanvas = document.createElement('canvas');
+    const exportCtx = exportCanvas.getContext('2d');
+    exportCanvas.width = canvas.width;
+    exportCanvas.height = canvas.height;
+    exportCtx.drawImage(canvas, 0, 0);
+    const link = document.createElement('a');
+    link.download = `mapa-${maps.find(m => m.id === activeMapId)?.name || 'export'}.png`;
+    link.href = exportCanvas.toDataURL('image/png');
+    link.click();
+  });
+
+  // New map modal
+  const newMapBtn = document.querySelector('[data-act="map-new"]');
+  newMapBtn?.addEventListener('click', async () => {
+    const name = prompt('Nome do novo mapa:');
+    if (!name) return;
+    try {
+      const res = await api('POST', `/campaigns/${sheet.camp.id}/maps`, {
+        name,
+        data: { layers: [], tokens: [], fog: [] },
+        gridConfig: { size: 50, color: '#4C1D95', opacity: 0.3, visible: true }
+      });
+      maps.push(res);
+      activeMapId = res.id;
+      mapData = res.data;
+      gridConfig = res.gridConfig;
+      panOffset = { x: 0, y: 0 };
+      zoom = 1;
+      sheet.data.activeMapId = activeMapId;
+      queueSave();
+      loadMapPanel();
+    } catch (e) { toast(e.message, 'error'); }
+  });
+
+  // Spell actions (learn, edit, delete)
+  el.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act;
+    const val = btn.dataset.v;
+
+    if (act === 'spell-learn') {
+      try {
+        await api('POST', `/characters/${sheet.ch.id}/spells`, { spellId: Number(val) });
+        toast('Magia aprendida!', 'success');
+        loadSpellsPanel();
+      } catch (err) { toast(err.message, 'error'); }
+    }
+  });
+
+  // Initial draw
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+}
+
+/* ==========================================================================
+   Spell Modal
+   ========================================================================== */
+async function openSpellModal(spellId = null) {
+  const isEdit = !!spellId;
+  let spellData = {
+    nome: '',
+    circulo: 1,
+    escola: 'Evocação',
+    tempo: '1 ação',
+    alcance: '30m',
+    componentes: 'V, S',
+    duracao: 'Instantânea',
+    descricao: '',
+    ritual: false,
+    concentracao: false,
+    tags: [],
+    upcast: ''
+  };
+
+  if (isEdit) {
+    const res = await api('GET', `/spells/${spellId}`);
+    spellData = res.data;
+  }
+
+  const escolas = ['Abjuração', 'Adivinhação', 'Convocação', 'Encantamento', 'Evocação', 'Ilusão', 'Necromancia', 'Transmutação'];
+
+  const body = `
+    <form id="spell-form" class="flex flex-col" style="gap: var(--space-4); max-height: 70vh; overflow-y: auto;">
+      <div class="form-row">
+        <div class="form-group" style="flex: 1;">
+          <label class="form-label" for="spell-nome">Nome <span class="required">*</span></label>
+          <input class="form-input" id="spell-nome" name="nome" value="${esc(spellData.nome)}" required maxlength="120">
+        </div>
+        <div class="form-group" style="width: 100px;">
+          <label class="form-label" for="spell-circulo">Círculo <span class="required">*</span></label>
+          <input class="form-input" id="spell-circulo" name="circulo" type="number" value="${spellData.circulo}" min="0" max="9" required style="text-align: center;">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="spell-escola">Escola</label>
+        <select class="form-select" id="spell-escola" name="escola">${escolas.map(e => `<option ${e === spellData.escola ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
+      </div>
+      <div class="form-row">
+        <div class="form-group" style="flex: 1;">
+          <label class="form-label" for="spell-tempo">Tempo de Conjuração</label>
+          <input class="form-input" id="spell-tempo" name="tempo" value="${esc(spellData.tempo)}" placeholder="1 ação">
+        </div>
+        <div class="form-group" style="flex: 1;">
+          <label class="form-label" for="spell-alcance">Alcance</label>
+          <input class="form-input" id="spell-alcance" name="alcance" value="${esc(spellData.alcance)}" placeholder="30m">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group" style="flex: 1;">
+          <label class="form-label" for="spell-componentes">Componentes</label>
+          <input class="form-input" id="spell-componentes" name="componentes" value="${esc(spellData.componentes)}" placeholder="V, S, M (material)">
+        </div>
+        <div class="form-group" style="flex: 1;">
+          <label class="form-label" for="spell-duracao">Duração</label>
+          <input class="form-input" id="spell-duracao" name="duracao" value="${esc(spellData.duracao)}" placeholder="Instantânea">
+        </div>
+      </div>
+      <div class="form-check">
+        <input type="checkbox" class="form-check-input" id="spell-ritual" name="ritual" ${spellData.ritual ? 'checked' : ''}>
+        <span class="form-check-mark"></span>
+        <label class="form-check-label" for="spell-ritual">Ritual</label>
+      </div>
+      <div class="form-check">
+        <input type="checkbox" class="form-check-input" id="spell-concentracao" name="concentracao" ${spellData.concentracao ? 'checked' : ''}>
+        <span class="form-check-mark"></span>
+        <label class="form-check-label" for="spell-concentracao">Concentração</label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="spell-tags">Tags (separadas por vírgula)</label>
+        <input class="form-input" id="spell-tags" name="tags" value="${(spellData.tags || []).join(', ')}" placeholder="fogo, área, dano, controle">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="spell-descricao">Descrição</label>
+        <textarea class="form-textarea" id="spell-descricao" name="descricao" rows="6" placeholder="Descreva o efeito da magia...">${esc(spellData.descricao)}</textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="spell-upcast">Em Círculos Superiores</label>
+        <textarea class="form-textarea" id="spell-upcast" name="upcast" rows="3" placeholder="O que muda ao conjurar em círculo superior...">${esc(spellData.upcast)}</textarea>
+      </div>
+      <div class="form-check" style="margin-top: var(--space-2);">
+        <input type="checkbox" class="form-check-input" id="spell-public" name="isPublic" ${!isEdit || spellData.isPublic !== false ? 'checked' : ''}>
+        <span class="form-check-mark"></span>
+        <label class="form-check-label" for="spell-public">Visível para jogadores (desmarque para magia secreta do Mestre)</label>
+      </div>
+    </form>
+  `;
+
+  const { onClick } = await openModal({
+    title: isEdit ? 'Editar Magia' : 'Nova Magia',
+    body,
+    actions: [
+      { label: 'Cancelar', variant: 'ghost', onClick: () => {} },
+      { label: isEdit ? 'Salvar' : 'Criar', variant: 'solid', onClick: async (resolve) => {
+        const form = $('#spell-form');
+        const fd = new FormData(form);
+        const data = {
+          nome: fd.get('nome').trim(),
+          circulo: Number(fd.get('circulo')),
+          escola: fd.get('escola'),
+          tempo: fd.get('tempo'),
+          alcance: fd.get('alcance'),
+          componentes: fd.get('componentes'),
+          duracao: fd.get('duracao'),
+          ritual: fd.get('ritual') === 'on',
+          concentracao: fd.get('concentracao') === 'on',
+          tags: fd.get('tags').split(',').map(t => t.trim()).filter(Boolean),
+          descricao: fd.get('descricao'),
+          upcast: fd.get('upcast')
+        };
+        if (!data.nome) return toast('Nome é obrigatório', 'error');
+        try {
+          if (isEdit) {
+            await api('PATCH', `/spells/${spellId}`, { ...data, isPublic: fd.get('isPublic') === 'on' });
+            toast('Magia atualizada', 'success');
+          } else {
+            await api('POST', `/campaigns/${sheet.camp.id}/spells`, { ...data, isPublic: fd.get('isPublic') === 'on' });
+            toast('Magia criada', 'success');
+          }
+          loadSpellsPanel();
+          resolve();
+        } catch (err) { toast(err.message, 'error'); }
+      }}
+    ]
+  });
+}
 
 /* ==========================================================================
    Form Toggle Helpers
@@ -764,8 +1616,15 @@ function showNewCharForm() {
    Initialization
    ========================================================================== */
 async function init() {
-  await loadGSAP();
+  try {
+    await loadGSAP();
+  } catch (e) {
+    console.warn('GSAP failed to load, continuing without animations:', e);
+  }
   route();
 }
 
-init();
+init().catch((e) => {
+  console.error('App initialization failed:', e);
+  document.body.innerHTML = `<div style="padding:2rem;text-align:center;color:var(--color-destructive);"><h2>Erro ao carregar o app</h2><pre style="text-align:left;max-width:600px;margin:1rem auto;background:var(--color-background);padding:1rem;border-radius:var(--radius-md);">${esc(e.stack || e.message)}</pre></div>`;
+});

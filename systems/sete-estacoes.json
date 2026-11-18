@@ -60,6 +60,7 @@
     "modo": "base",
     "modos": {
       "base": {
+        "nome": "Normal",
         "attrs": {
           "FOR": 10,
           "DES": 10,
@@ -74,6 +75,7 @@
         }
       },
       "kakusei": {
+        "nome": "Kakusei",
         "attrs": {
           "FOR": 10,
           "DES": 10,
@@ -118,77 +120,23 @@
     },
     "cur": {},
     "bonus": {},
-    "notas": ""
+    "notas": "",
+    "storyNotes": "",
+    "xp": 0,
+    "learnedSpells": []
   },
-  "exemplos": [
-    {
-      "nome": "Rakhan / Asura",
-      "data": {
-        "modo": "base",
-        "modos": {
-          "base": {
-            "attrs": {
-              "FOR": 20,
-              "DES": 20,
-              "CON": 20,
-              "INT": 15,
-              "SAB": 15,
-              "CAR": 15
-            },
-            "max": {
-              "HP": 77,
-              "Stamina": 26
-            }
-          },
-          "kakusei": {
-            "attrs": {
-              "FOR": 50,
-              "DES": 50,
-              "CON": 50,
-              "INT": 40,
-              "SAB": 40,
-              "CAR": 40
-            },
-            "max": {
-              "HP": 120,
-              "Stamina": 37
-            }
-          }
-        },
-        "pericias": {
-          "Arremessar": 2,
-          "Bloqueio": 3,
-          "Charme": 3,
-          "Corpo-a-corpo": 4,
-          "Corrida": 5,
-          "Culinária": 3,
-          "Dança": 2,
-          "Escrita": 2,
-          "Espadas": 5,
-          "Esquiva": 3,
-          "Estudo de criaturas": 2,
-          "Facas e adagas": 3,
-          "Ferraria": 2,
-          "Fortitude": 2,
-          "Fortitude mental": 4,
-          "Furtividade": 2,
-          "História": 1,
-          "Intuição": 3,
-          "Lábia": 2,
-          "Percepção": 4,
-          "Política": 1,
-          "Primeiros socorros": 3,
-          "Procurar": 2,
-          "Rastreamento": 4,
-          "Reflexo": 3,
-          "Salto": 3
-        },
-        "cur": {},
-        "bonus": {
-          "Hikari Onikiri": 2
-        },
-        "notas": ""
-      }
+  "periciaCustos": {
+    "formula": "nivel * 10",
+    "maxNivel": 10,
+    "preRequisitos": {}
+  },
+  "magiaConfig": {
+    "usaCirculos": true,
+    "maxCirculo": 9,
+    "atributoChave": "INT",
+    "slotsPorCirculo": {
+      "base": [4, 3, 2, 1, 0, 0, 0, 0, 0],
+      "kakusei": [6, 5, 4, 3, 2, 1, 1, 0, 0]
     }
-  ]
+  }
 }

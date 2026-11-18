@@ -56,6 +56,22 @@ export function createApp(db, { systems = loadSystems(), secureCookie = process.
     role: db.prepare('SELECT role FROM members WHERE campaign_id = ? AND user_id = ?'),
     camp: db.prepare('SELECT * FROM campaigns WHERE id = ?'),
     ch: db.prepare('SELECT * FROM characters WHERE id = ?'),
+    // Spells
+    spellsByCampaign: db.prepare('SELECT * FROM spells WHERE campaign_id = ? ORDER BY created_at'),
+    spellById: db.prepare('SELECT * FROM spells WHERE id = ?'),
+    insSpell: db.prepare('INSERT INTO spells (campaign_id, name, data, created_by, is_public) VALUES (?,?,?,?,?)'),
+    updSpell: db.prepare('UPDATE spells SET name = ?, data = ?, is_public = ?, updated_at = datetime(\'now\') WHERE id = ?'),
+    delSpell: db.prepare('DELETE FROM spells WHERE id = ?'),
+    // Character spells
+    charSpells: db.prepare('SELECT cs.*, s.name, s.data FROM character_spells cs JOIN spells s ON s.id = cs.spell_id WHERE cs.character_id = ?'),
+    learnSpell: db.prepare('INSERT OR IGNORE INTO character_spells (character_id, spell_id) VALUES (?,?)'),
+    unlearnSpell: db.prepare('DELETE FROM character_spells WHERE character_id = ? AND spell_id = ?'),
+    // Maps
+    mapsByCampaign: db.prepare('SELECT * FROM maps WHERE campaign_id = ? ORDER BY created_at'),
+    mapById: db.prepare('SELECT * FROM maps WHERE id = ?'),
+    insMap: db.prepare('INSERT INTO maps (campaign_id, name, data, grid_config, created_by) VALUES (?,?,?,?,?)'),
+    updMap: db.prepare('UPDATE maps SET name = ?, data = ?, grid_config = ?, updated_at = datetime(\'now\') WHERE id = ?'),
+    delMap: db.prepare('DELETE FROM maps WHERE id = ?'),
   };
 
   // ---- sessão ----
@@ -249,6 +265,145 @@ export function createApp(db, { systems = loadSystems(), secureCookie = process.
     if (!canEdit) throw forbid();
     db.prepare('DELETE FROM characters WHERE id = ?').run(r.id);
     res.json({ ok: true });
+  });
+
+  // ---- magias (biblioteca) ----
+  function spellJson(row) {
+    return { id: row.id, campaignId: row.campaign_id, name: row.name, data: JSON.parse(row.data), createdBy: row.created_by, isPublic: !!row.is_public, createdAt: row.created_at, updatedAt: row.updated_at };
+  }
+  app.get('/api/campaigns/:id/spells', auth, (req, res) => {
+    const { c, role } = campaignFor(req);
+    const rows = q.spellsByCampaign.all(c.id);
+    res.json(rows.filter(r => role === 'gm' || r.is_public || r.created_by === req.user.id).map(spellJson));
+  });
+  app.post('/api/campaigns/:id/spells', auth, (req, res) => {
+    const { c, role } = campaignFor(req);
+    gmOnly(role);
+    const { name, data, isPublic } = req.body || {};
+    if (typeof name !== 'string' || !name.trim() || name.length > 120) throw bad('Nome da magia inválido');
+    if (!data || typeof data !== 'object') throw bad('Dados da magia inválidos');
+    const id = Number(q.insSpell.run(c.id, name.trim(), JSON.stringify(data), req.user.id, isPublic ? 1 : 0).lastInsertRowid);
+    res.status(201).json(spellJson(q.spellById.get(id)));
+  });
+  app.patch('/api/spells/:id', auth, (req, res) => {
+    const spell = q.spellById.get(Number(req.params.id));
+    if (!spell) throw nf('Magia não encontrada');
+    const { c, role } = campaignFor(req);
+    if (spell.campaign_id !== c.id) throw nf('Magia não encontrada');
+    gmOnly(role);
+    const { name, data, isPublic } = req.body || {};
+    if (name !== undefined) { if (typeof name !== 'string' || !name.trim() || name.length > 120) throw bad('Nome inválido'); }
+    if (data !== undefined) { if (!data || typeof data !== 'object') throw bad('Dados inválidos'); }
+    q.updSpell.run(name?.trim() ?? spell.name, data !== undefined ? JSON.stringify(data) : spell.data, isPublic !== undefined ? (isPublic ? 1 : 0) : spell.is_public, spell.id);
+    res.json(spellJson(q.spellById.get(spell.id)));
+  });
+  app.delete('/api/spells/:id', auth, (req, res) => {
+    const spell = q.spellById.get(Number(req.params.id));
+    if (!spell) throw nf('Magia não encontrada');
+    const { c, role } = campaignFor(req);
+    if (spell.campaign_id !== c.id) throw nf('Magia não encontrada');
+    gmOnly(role);
+    q.delSpell.run(spell.id);
+    res.json({ ok: true });
+  });
+
+  // ---- magias do personagem (aprendidas) ----
+  app.get('/api/characters/:id/spells', auth, (req, res) => {
+    const { r, canEdit } = charFor(req);
+    const rows = q.charSpells.all(r.id);
+    res.json(rows.map(row => ({ spellId: row.spell_id, learnedAt: row.learned_at, name: row.name, data: JSON.parse(row.data) })));
+  });
+  app.post('/api/characters/:id/spells', auth, (req, res) => {
+    const { r, c, canEdit, role } = charFor(req);
+    if (!canEdit) throw forbid('Você não pode editar esta ficha');
+    const { spellId } = req.body || {};
+    if (!Number.isInteger(spellId)) throw bad('spellId obrigatório');
+    const spell = q.spellById.get(spellId);
+    if (!spell || spell.campaign_id !== r.campaign_id) throw nf('Magia não encontrada');
+    if (!spell.is_public && spell.created_by !== req.user.id && role !== 'gm') throw forbid('Você não pode aprender esta magia');
+    q.learnSpell.run(r.id, spellId);
+    res.json({ ok: true });
+  });
+  app.delete('/api/characters/:id/spells/:spellId', auth, (req, res) => {
+    const { r, canEdit } = charFor(req);
+    if (!canEdit) throw forbid('Você não pode editar esta ficha');
+    const spellId = Number(req.params.spellId);
+    q.unlearnSpell.run(r.id, spellId);
+    res.json({ ok: true });
+  });
+
+  // ---- mapas ----
+  function mapJson(row) {
+    return { id: row.id, campaignId: row.campaign_id, name: row.name, data: JSON.parse(row.data), gridConfig: JSON.parse(row.grid_config), createdBy: row.created_by, createdAt: row.created_at, updatedAt: row.updated_at };
+  }
+  app.get('/api/campaigns/:id/maps', auth, (req, res) => {
+    const { c, role } = campaignFor(req);
+    if (role !== 'gm') throw forbid('Apenas o mestre acessa mapas');
+    const rows = q.mapsByCampaign.all(c.id);
+    res.json(rows.map(mapJson));
+  });
+  app.post('/api/campaigns/:id/maps', auth, (req, res) => {
+    const { c, role } = campaignFor(req);
+    gmOnly(role);
+    const { name, data, gridConfig } = req.body || {};
+    if (typeof name !== 'string' || !name.trim() || name.length > 120) throw bad('Nome do mapa inválido');
+    if (!data || typeof data !== 'object') throw bad('Dados do mapa inválidos');
+    if (!gridConfig || typeof gridConfig !== 'object') throw bad('Configuração de grid inválida');
+    const id = Number(q.insMap.run(c.id, name.trim(), JSON.stringify(data), JSON.stringify(gridConfig), req.user.id).lastInsertRowid);
+    res.status(201).json(mapJson(q.mapById.get(id)));
+  });
+  app.patch('/api/maps/:id', auth, (req, res) => {
+    const map = q.mapById.get(Number(req.params.id));
+    if (!map) throw nf('Mapa não encontrado');
+    const { c, role } = campaignFor(req);
+    if (map.campaign_id !== c.id) throw nf('Mapa não encontrado');
+    gmOnly(role);
+    const { name, data, gridConfig } = req.body || {};
+    if (name !== undefined) { if (typeof name !== 'string' || !name.trim() || name.length > 120) throw bad('Nome inválido'); }
+    if (data !== undefined) { if (!data || typeof data !== 'object') throw bad('Dados inválidos'); }
+    if (gridConfig !== undefined) { if (!gridConfig || typeof gridConfig !== 'object') throw bad('Grid inválido'); }
+    q.updMap.run(name?.trim() ?? map.name, data !== undefined ? JSON.stringify(data) : map.data, gridConfig !== undefined ? JSON.stringify(gridConfig) : map.grid_config, map.id);
+    res.json(mapJson(q.mapById.get(map.id)));
+  });
+  app.delete('/api/maps/:id', auth, (req, res) => {
+    const map = q.mapById.get(Number(req.params.id));
+    if (!map) throw nf('Mapa não encontrado');
+    const { c, role } = campaignFor(req);
+    if (map.campaign_id !== c.id) throw nf('Mapa não encontrado');
+    gmOnly(role);
+    q.delMap.run(map.id);
+    res.json({ ok: true });
+  });
+
+  // ---- compra de perícias ----
+  app.post('/api/characters/:id/skills/buy', auth, (req, res) => {
+    const { r, c, canEdit } = charFor(req);
+    if (!canEdit) throw forbid('Você não pode editar esta ficha');
+    const { skillName } = req.body || {};
+    if (typeof skillName !== 'string' || !skillName.trim()) throw bad('Nome da perícia obrigatório');
+    const sys = systems[c.system_id];
+    const d = JSON.parse(r.data);
+    const current = d.pericias[skillName] ?? 0;
+    const costCfg = sys.periciaCustos || { formula: 'nivel * 10', maxNivel: 10, preRequisitos: {} };
+    if (current >= costCfg.maxNivel) throw bad('Perícia já está no nível máximo');
+    // Verificar pré-requisitos
+    const preReq = costCfg.preRequisitos?.[skillName];
+    if (preReq) {
+      for (const [preSkill, minLevel] of Object.entries(preReq)) {
+        if ((d.pericias[preSkill] ?? 0) < minLevel) throw bad(`Pré-requisito: ${preSkill} nível ${minLevel}+`);
+      }
+    }
+    // Calcular custo
+    const nextLevel = current + 1;
+    let cost = nextLevel * 10;
+    try { cost = Math.floor(new Function('nivel', `return ${costCfg.formula}`)(nextLevel)); } catch { cost = nextLevel * 10; }
+    if ((d.xp || 0) < cost) throw bad(`XP insuficiente (precisa de ${cost}, tem ${d.xp || 0})`);
+    d.xp = (d.xp || 0) - cost;
+    d.pericias[skillName] = nextLevel;
+    const info = db.prepare("UPDATE characters SET data = ?, version = version + 1, updated_at = datetime('now') WHERE id = ? AND version = ?")
+      .run(JSON.stringify(d), r.id, r.version);
+    if (!info.changes) throw new HttpError(409, 'A ficha foi alterada por outra pessoa. Recarregue.');
+    res.json({ ok: true, newLevel: nextLevel, xpRemaining: d.xp, cost });
   });
 
   // ---- interface ----

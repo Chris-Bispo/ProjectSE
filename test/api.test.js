@@ -39,9 +39,9 @@ test('fluxo completo: contas, mesa, papéis e fichas', async () => {
     assert.equal(joined.inviteCode, undefined); // jogador não vê o código
     await bia('POST', '/api/campaigns/join', { code: camp.inviteCode });
 
-    // ficha da Ana a partir do exemplo
-    const f = (await ana('POST', `/api/campaigns/${camp.id}/characters`, { name: 'Rakhan', template: 0 })).body;
-    assert.equal(f.data.pericias.Espadas, 5);
+    // ficha da Ana (sem template, ficha base)
+    const f = (await ana('POST', `/api/campaigns/${camp.id}/characters`, { name: 'Rakhan' })).body;
+    assert.equal(f.data.pericias.Espadas, 0); // ficha base começa com perícias em 0
     assert.equal((await ana('POST', `/api/campaigns/${camp.id}/characters`, { name: 'NPC', isNpc: true })).status, 403);
     const npc = (await gm('POST', `/api/campaigns/${camp.id}/characters`, { name: 'Dragão', isNpc: true })).body;
 
